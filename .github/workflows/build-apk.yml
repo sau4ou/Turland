@@ -1,0 +1,58 @@
+name: Build TurboLAN 3D APK
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # If you uploaded the project as a ZIP, unpack it. Skipped when the folder is already there.
+      - name: Unzip project if uploaded as ZIP
+        run: |
+          if ! find . -maxdepth 3 -name 'settings.gradle.kts' | grep -q .; then
+            ZIP=$(ls *.zip 2>/dev/null | head -n 1)
+            if [ -n "$ZIP" ]; then
+              echo "Unzipping $ZIP"
+              unzip -o "$ZIP" -d .
+            fi
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: "temurin"
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build Debug APK
+        run: |
+          SETTINGS=$(find . -maxdepth 3 -name 'settings.gradle.kts' | head -n 1)
+          if [ -z "$SETTINGS" ]; then echo "settings.gradle.kts not found"; exit 1; fi
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          echo "Building in: $PROJECT_DIR"
+          cd "$PROJECT_DIR"
+          gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Upload TurboLAN 3D APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TurboLan3D-v3-Debug-APK
+          path: "**/app/build/outputs/apk/debug/app-debug.apk"
+          retention-days: 30
+          
